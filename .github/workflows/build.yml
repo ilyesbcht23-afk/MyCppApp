@@ -1,0 +1,58 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Prepare minimal Android project
+        run: |
+          mkdir -p app/src/main/cpp app/src/main/res/values
+          cat << 'EOF' > settings.gradle
+          rootProject.name = "MyCppApp"
+          include ':app'
+          EOF
+          cat << 'EOF' > app/build.gradle
+          plugins {
+            id 'com.android.application'
+          }
+          android {
+            namespace "com.example.mycppapp"
+            compileSdk 34
+            defaultConfig {
+              applicationId "com.example.mycppapp"
+              minSdk 24
+              targetSdk 34
+              versionCode 1
+              versionName "1.0"
+              ndk { abiFilters "arm64-v8a" }
+            }
+            buildTypes {
+              release { minifyEnabled false }
+              debug { minifyEnabled false }
+            }
+          }
+          EOF
+          cat << 'EOF' > app/src/main/AndroidManifest.xml
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <application android:label="MyCppApp"/>
+          </manifest>
+          EOF
+          cat << 'EOF' > app/src/main/res/values/strings.xml
+          <resources>
+            <string name="app_name">MyCppApp</string>
+          </resources>
+          EOF
+          gradle assembleDebug --no-daemon
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MyFinalApp-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
